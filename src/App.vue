@@ -4,9 +4,11 @@
     <TemplateHolder v-if="viewStore.mwbTemplate" />
     <PublishersList v-if="viewStore.pubsList" />
     <AssignmentSlips v-if="viewStore.assignmentSlips" />
+    <HistoryReport v-if="viewStore.historyReport" />
     <UserSurvey v-if="viewStore.survey" @exit-me="viewStore.exitSurvey" />
   </div>
   <SmallScreen />
+  <WhatsNew />
 </template>
 
 <script setup lang="ts">
@@ -29,7 +31,9 @@
   import TemplateHolder from './components/TemplateHolder.vue';
   import PublishersList from '@/components/PublishersList.vue'
   import AssignmentSlips from '@/components/AssignmentSlips.vue'
+  import HistoryReport from '@/components/HistoryReport.vue'
   import UserSurvey from './components/announcements/UserSurvey.vue';
+  import WhatsNew from './components/announcements/WhatsNew.vue';
 
   const congStore = useCongregationStore()
   const pubsStore = usePublisherStore()

@@ -35,7 +35,11 @@
                 </div>
 
                 <div id="slips" v-if="!viewStore.assignmentSlips">
-                    <button @click="toAssignmentSlips">Assignment Slips</button>
+                    <button @click="toAssignmentSlips">S-89 Slips</button>
+                </div>
+
+                <div id="history">
+                    <button @click="toHistory">History</button>
                 </div>
 
                 <div id="slips" v-if="!viewStore.mwbTemplate">
@@ -110,6 +114,10 @@
 
     function toAssignmentSlips(): void {
         viewStore.setView('slips')
+    }
+
+    function toHistory(): void {
+        viewStore.setView('history')
     }
 
     function toMwbTemplates(): void {
@@ -197,7 +205,8 @@
 
     #printer,
     #students,
-    #slips
+    #slips,
+    #history
     {
         display: flex;
         align-items: flex-end;
@@ -224,7 +233,8 @@
     }
 
     #students button,
-    #slips button
+    #slips button,
+    #history button
     {
         border: 1px solid #3DA8EA;
         padding: 7px 15px;
@@ -242,7 +252,8 @@
     }
 
     #students button:hover,
-    #slips button:hover
+    #slips button:hover,
+    #history button:hover
     {
         color: white;
         background: #3DA8EA;
