@@ -1,17 +1,19 @@
 <template>
-    <div class="row grid-col">
-        <div>
+    <div :class="['row', 'grid-col', { 'draft': isNewPub, 'just-added': highlight }]" :data-pub-id="publisher.id">
+        <div class="name-cell">
             <span class="remove-pub" v-if="!isNewPub" @click="requestDelete">
                 <IconMinus />
             </span>
-            <input type="text" placeholder="Add publisher here" v-model="publisher.name" @blur="upsert"
-                @keyup.enter="upsert">
+            <input v-if="isNewPub" ref="nameInput" type="text" placeholder="Add publisher here" aria-label="New publisher name"
+                v-model="publisher.name" @input="duplicateWarned = false" @keydown.enter.prevent="commitDraft"
+                @keydown.esc.prevent="clearDraft">
+            <input v-else type="text" aria-label="Publisher name" v-model="publisher.name" @blur="upsert" @keyup.enter="upsert">
         </div>
         <div class="roles">
             <span class="add-role" @click="showRoleSelector">
                 <IconPlus />
                 <RoleSelector v-if="roleSelectorDisplay" :publisher="publisher" :triggered="hasTriggeredSelector"
-                    @hide-me="hideRoleSelector" @trigger-off="turnOffTrigger" />
+                    @hide-me="hideRoleSelector" @trigger-off="turnOffTrigger" @add-role="addRole" @remove-role="removeRole" />
             </span>
             <span :class="['role', { 'demo': role.code == 'demo' }]" v-for="role in rolesDisplay" :key="role.code">
                 {{ role.display }}
@@ -19,12 +21,19 @@
                     <IconMinus />
                 </span>
             </span>
+            <template v-if="isNewPub && hasDraftName">
+                <span class="draft-actions">
+                    <button class="add-btn" @click="commitDraft">{{ duplicateWarned ? 'Add anyway' : 'Add' }}</button>
+                    <span class="hint" v-if="!duplicateWarned">Enter to add · Esc to clear</span>
+                    <span class="warn" v-else>"{{ publisher.name.trim() }}" is already in the list.</span>
+                </span>
+            </template>
         </div>
     </div>
 </template>
 
 <script setup lang="ts">
-    import { computed, ref } from 'vue';
+    import { computed, nextTick, ref } from 'vue';
     import { usePublisherStore } from '@/stores/publisher';
     import { useViewStore } from '@/stores/views';
     import type { Publisher } from '@/types/publisher';
@@ -35,11 +44,18 @@
 
     const roleSelectorDisplay = ref(false);
 
-    const { pub } = defineProps<{
+    const { pub, highlight = false } = defineProps<{
         pub: Publisher
+        highlight?: boolean
     }>();
 
-    const emits = defineEmits(['request-remove']);
+    const emits = defineEmits<{
+        'request-remove': [pub: Publisher]
+        'added': [id: string]
+    }>();
+
+    const nameInput = ref<HTMLInputElement>();
+    const duplicateWarned = ref(false);
 
     const hasTriggeredSelector = ref(false);
     const pubStore = usePublisherStore();
@@ -52,6 +68,7 @@
     });
 
     const isNewPub = computed<boolean>(() => typeof publisher.value.id === 'undefined');
+    const hasDraftName = computed<boolean>(() => publisher.value.name.trim().length > 0);
 
     const rolesDisplay = computed<{ code: string, display: string }[]>(() => {
         const pubRoles = publisher.value.roles
@@ -99,20 +116,55 @@
         hasTriggeredSelector.value = false;
     }
 
+    // Existing publishers: name edits save on blur / Enter.
     async function upsert(): Promise<void> {
-        if (!publisher.value.id && !publisher.value.name) return
-        const mode = await pubStore.upsert(publisher.value)
-        if (mode != 'insert') return
+        if (isNewPub.value) return
+        await pubStore.upsert(publisher.value)
+    }
 
-        publisher.value = {
-            name: '',
-            roles: ['demo'],
+    function newDraft(): Publisher {
+        return { name: '', roles: ['demo'] }
+    }
+
+    function isDuplicateName(name: string): boolean {
+        const target = name.toLowerCase()
+        return pubStore.publishers.some(p => (p.name ?? '').trim().toLowerCase() === target)
+    }
+
+    // New publisher: only saved here, together with any roles picked on the draft.
+    async function commitDraft(): Promise<void> {
+        const name = publisher.value.name.trim()
+        if (!name) return
+
+        if (isDuplicateName(name) && !duplicateWarned.value) {
+            duplicateWarned.value = true
+            return
         }
+
+        const toAdd: Publisher = { name, roles: [...publisher.value.roles] }
+        const mode = await pubStore.upsert(toAdd)
+        if (mode !== 'insert' || !toAdd.id) return
+
+        emits('added', toAdd.id)
+        clearDraft()
+    }
+
+    function clearDraft(): void {
+        publisher.value = newDraft()
+        duplicateWarned.value = false
+        roleSelectorDisplay.value = false
+        void nextTick(() => nameInput.value?.focus())
+    }
+
+    async function addRole(roleCode: string): Promise<void> {
+        if (publisher.value.roles.includes(roleCode)) return
+        publisher.value.roles = [...publisher.value.roles, roleCode]
+        if (!isNewPub.value) await pubStore.upsert(publisher.value)
     }
 
     async function removeRole(roleCode: string): Promise<void> {
         publisher.value.roles = publisher.value.roles.filter(r => r !== roleCode)
-        await pubStore.upsert(publisher.value)
+        if (!isNewPub.value) await pubStore.upsert(publisher.value)
     }
 
 
@@ -239,5 +291,65 @@
     .remove-pub:hover
     {
         background: rgba(255, 68, 0, 0.616);
+    }
+
+    .draft
+    {
+        background: #3da8ea0d;
+    }
+
+    .draft-actions
+    {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: 6px;
+    }
+
+    .add-btn
+    {
+        padding: 3px 14px;
+        font-size: .85em;
+        border: none;
+        border-radius: 4px;
+        background: #3DA8EA;
+        color: white;
+        cursor: pointer;
+    }
+
+    .add-btn:hover
+    {
+        background: #3288bd;
+    }
+
+    .hint
+    {
+        font-size: .78em;
+        color: rgb(110, 110, 110);
+    }
+
+    .warn
+    {
+        font-size: .8em;
+        color: #b45309;
+    }
+
+    .just-added
+    {
+        animation: just-added 2.5s ease-out;
+    }
+
+    @keyframes just-added
+    {
+        0%,
+        40%
+        {
+            background: #3da8ea40;
+        }
+
+        100%
+        {
+            background: transparent;
+        }
     }
 </style>
