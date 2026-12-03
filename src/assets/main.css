@@ -942,17 +942,30 @@ section
     size: A4;
   }
 
+  /* Screen layout locks the app to the viewport (100dvh + overflow hidden).
+     In print, everything must grow with its content, otherwise anything
+     beyond the first viewport-height gets clipped. */
+  html,
+  body,
+  #app
+  {
+    height: auto;
+    width: auto;
+    overflow: visible;
+  }
+
   body
   {
     -webkit-print-color-adjust: exact;
     print-color-adjust: economy;
-    height: 100%;
   }
 
   #app-content
   {
+    display: block;
     width: 1080px;
-    overflow: hidden;
+    height: auto;
+    overflow: visible;
   }
 
   .no-print
@@ -963,16 +976,25 @@ section
   #fsl-mwb,
   #template-bg
   {
+    display: block;
     padding: 0;
-    height: 100%;
-    overflow: hidden;
+    height: auto;
+    overflow: visible;
     border: none;
+    box-shadow: none;
+  }
+
+  #grid-slips .slip-wrapper
+  {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   #grid-slips .slip-wrapper:nth-child(4n+3),
   #grid-slips .slip-wrapper:nth-child(4n+4)
   {
     page-break-after: always;
+    break-after: page;
   }
 
 
