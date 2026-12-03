@@ -1,20 +1,20 @@
 <template>
     <div class="role-selector" ref="roleSelector">
         <div>
-            <div class="pubname">{{ pub.name }}</div>
+            <div class="pubname">{{ publisher.name || 'New publisher' }}</div>
             <div class="r-title">Assign Roles</div>
-            <div class="list">
-                <div class="role" v-for="role in availableRoles" :key="role.code" @click.stop="addRole(role.code)">
+            <TransitionGroup name="role-list" tag="div" class="list">
+                <div v-for="role in orderedRoles" :key="role.code"
+                    :class="['role', { 'selected': role.selected, 'locked': role.locked }]"
+                    :title="role.locked ? 'Default role' : (role.selected ? 'Click to remove' : 'Click to assign')"
+                    @click.stop="toggleRole(role)">
                     <span class="icon">
-                        <IconPlus />
+                        <IconCheck v-if="role.selected" class="check" />
+                        <IconPlus v-else />
                     </span>
                     <span>{{ role.display }}</span>
                 </div>
-                <div v-show="noAssignableRoles" class="msg">
-                    All roles were already assigned to {{ pub.name }}!
-                </div>
-
-            </div>
+            </TransitionGroup>
         </div>
     </div>
 </template>
@@ -22,38 +22,43 @@
 <script setup lang="ts">
     import type { Publisher } from '@/types/publisher';
     import type { PubRole } from '@/types/pubrole';
-    import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+    import { computed, onMounted, onUnmounted, ref } from 'vue';
     import { usePublisherStore } from '@/stores/publisher';
     import { useViewStore } from '@/stores/views';
     import IconPlus from '@/components/icons/IconPlus.vue'
+    import IconCheck from '@/components/icons/IconCheck.vue'
 
     const pubStore = usePublisherStore()
     const viewStore = useViewStore()
-    const emit = defineEmits(['hideMe', 'triggerOff'])
+    const emit = defineEmits<{
+        hideMe: []
+        triggerOff: []
+        addRole: [code: string]
+        removeRole: [code: string]
+    }>()
 
-    const { publisher, triggered } = defineProps<{
+    // roles that can't be removed from a publisher (matches the row's chips)
+    const LOCKED_ROLES = new Set(['demo'])
+
+    const props = defineProps<{
         publisher: Publisher,
         triggered: boolean
     }>()
 
-    const pub = ref<Publisher>({
-        id: publisher.id,
-        name: publisher.name,
-        roles: publisher.roles,
-    })
-
     const roleSelector = ref<HTMLElement>();
 
-    const availableRoles = computed<PubRole[]>(() => {
-        const loadable: PubRole[] = []
-        const pubroles = pub.value.roles
-        const allRoles = [...pubStore.roles, ...specialRoles.value] as PubRole[]
+    type RoleOption = PubRole & { selected: boolean, locked: boolean }
 
-        for (const role of allRoles) {
-            if (!pubroles.includes(role.code))
-                loadable.push(role)
-        }
-        return loadable
+    // Selected roles first, then the rest; each group keeps the library order.
+    const orderedRoles = computed<RoleOption[]>(() => {
+        const pubroles = props.publisher.roles
+        const allRoles = [...pubStore.roles, ...specialRoles.value] as PubRole[]
+        const options = allRoles.map(role => ({
+            ...role,
+            selected: pubroles.includes(role.code),
+            locked: LOCKED_ROLES.has(role.code),
+        }))
+        return [...options.filter(r => r.selected), ...options.filter(r => !r.selected)]
     })
 
     const specialRoles = computed(() => {
@@ -67,16 +72,16 @@
         return filtered
     })
 
-    const noAssignableRoles = computed<boolean>(() => availableRoles.value.length === 0)
-
-    async function addRole(role: string): Promise<void> {
-        if (pub.value.roles.includes(role)) return
-        pub.value.roles.push(role);
-        await pubStore.upsert(pub.value);
+    // The owning row decides whether to save right away (existing publisher)
+    // or keep the change on the draft until it is added (new publisher).
+    function toggleRole(role: RoleOption): void {
+        if (role.locked) return
+        if (role.selected) emit('removeRole', role.code)
+        else emit('addRole', role.code)
     }
 
     function handleOutsideSelectorClick(event: Event): void {
-        if (triggered) {
+        if (props.triggered) {
             emit("triggerOff");
             return;
         }
@@ -111,16 +116,6 @@
         document.removeEventListener('click', handleOutsideSelectorClick);
         window.removeEventListener('resize', adjustTransform);
     });
-
-    watch(
-        () => publisher,
-        async (newPublisher) => {
-            pub.value.id = newPublisher.id;
-            pub.value.name = newPublisher.name;
-            pub.value.roles = newPublisher.roles;
-        },
-        { deep: true }
-    )
 </script>
 
 <style scoped>
@@ -204,9 +199,40 @@
         stroke: gray;
     }
 
-    .msg
+    .role
     {
-        font-style: italic;
-        font-size: 1.1em;
+        cursor: pointer;
+    }
+
+    .role.selected
+    {
+        background: #3DA8EA;
+        color: white;
+        font-weight: 500;
+    }
+
+    .role.selected .icon svg.check
+    {
+        fill: white;
+        stroke: none;
+        opacity: 1;
+        height: 1.1em;
+        margin: 0 .15em;
+    }
+
+    .role.selected:not(.locked):hover
+    {
+        background: #2f86bd;
+    }
+
+    .role.locked
+    {
+        cursor: default;
+        background: #3da8eab3;
+    }
+
+    .role-list-move
+    {
+        transition: transform .25s ease;
     }
 </style>

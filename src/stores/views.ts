@@ -8,7 +8,7 @@ import { useVisitStore } from "./visits";
 
 export const useViewStore = defineStore('views', () => {
 
-    type Views = 'welcome' | 'mwb' | 'pubs' | 'slips'
+    type Views = 'welcome' | 'mwb' | 'pubs' | 'slips' | 'history'
     const view = ref<Views>('welcome')
     const popUpAlert = ref(false)
     const cams = ref(false)
@@ -45,6 +45,10 @@ export const useViewStore = defineStore('views', () => {
 
     const assignmentSlips = computed<boolean>(() => {
         return view.value == "slips"
+    });
+
+    const historyReport = computed<boolean>(() => {
+        return view.value == "history"
     });
 
     function setView(viewName: Views): void {
@@ -85,7 +89,7 @@ export const useViewStore = defineStore('views', () => {
 
     return {
         welcomePage, mwbTemplate,
-        pubsList, assignmentSlips,
+        pubsList, assignmentSlips, historyReport,
         displayFilters,currentDisplayFilter,
         init, exitWelcome,
         setView, popUpAlert, setPopAlert, cams,

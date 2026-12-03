@@ -18,10 +18,10 @@
                 </div>
             </div>
             <div class="list-holder">
-                <PublisherRow :pub="newPublisher" />
+                <PublisherRow :pub="newPublisher" @added="onPublisherAdded" />
                 <transition-group name="publishers">
                     <template v-for="pub in filteredList" :key="pub.id">
-                        <PublisherRow :pub="pub" @request-remove="confirmDelete" />
+                        <PublisherRow :pub="pub" :highlight="pub.id === justAddedId" @request-remove="confirmDelete" />
                     </template>
                 </transition-group>
             </div>
@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-    import { computed, ref } from 'vue';
+    import { computed, nextTick, ref } from 'vue';
     import { usePublisherStore } from '@/stores/publisher';
     import { useViewStore } from '@/stores/views';
     import type { Publisher } from '@/types/publisher';
@@ -60,6 +60,27 @@
             p.name.toLowerCase().includes(c.toLowerCase())
         )
     })
+
+    const justAddedId = ref<string | null>(null)
+    let highlightTimer: ReturnType<typeof setTimeout> | undefined
+
+    async function onPublisherAdded(id: string): Promise<void> {
+        // make sure the new publisher isn't hidden by the current filter
+        const added = pubStore.publishers.find(p => p.id === id)
+        if (filter.value && added && !added.name.toLowerCase().includes(filter.value.toLowerCase()))
+            filter.value = ''
+
+        justAddedId.value = id
+        clearTimeout(highlightTimer)
+        highlightTimer = setTimeout(() => { justAddedId.value = null }, 2500)
+
+        await nextTick()
+        // wait for the list move transition before scrolling to the final position
+        setTimeout(() => {
+            document.querySelector(`[data-pub-id="${id}"]`)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        }, 50)
+    }
 
     function toSchedules(): void {
         viewStore.setView('mwb')
