@@ -12,7 +12,7 @@
                 access the scheduler using the same link.
             </div>
             <div class="sm-sample">
-                <img src="@/assets/img/samples.png" alt="">
+                <img src="@/assets/img/samples.webp" alt="Sample printed schedules">
             </div>
 
         </div>
