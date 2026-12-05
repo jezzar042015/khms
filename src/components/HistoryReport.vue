@@ -36,7 +36,7 @@
 
                 <div class="grid-col col-headers">
                     <div class="col-header">Publishers name</div>
-                    <div class="col-header">Weeks with a part</div>
+                    <div class="col-header">Weeks with a part <span class="hint">(latest 5 in the last 6 months, plus upcoming)</span></div>
                 </div>
             </div>
 
@@ -48,9 +48,16 @@
                     </div>
                     <div class="weeks">
                         <template v-if="row.weeks.length">
-                            <span class="week" v-for="w in row.weeks" :key="w">{{ weekLabel(w) }}</span>
+                            <span class="more" v-if="row.hidden"
+                                :title="`${row.hidden} earlier part(s) in the last 6 months not shown`">
+                                +{{ row.hidden }} earlier
+                            </span>
+                            <span class="week" v-for="w in row.past" :key="w">{{ weekLabel(w) }}</span>
+                            <span class="week upcoming" v-for="w in row.upcoming" :key="w" title="Upcoming">
+                                {{ weekLabel(w) }}
+                            </span>
                         </template>
-                        <span v-else class="none">None</span>
+                        <span v-else class="none">None in the last 6 months</span>
                     </div>
                 </div>
                 <div v-if="rows.length === 0" class="empty">
@@ -75,8 +82,15 @@
     interface HistoryRow {
         id: string
         name: string
-        weeks: string[] // week ids "YYYYMM.w", oldest first
+        weeks: string[] // weeks in the window plus upcoming, "YYYYMM.w", oldest first
+        past: string[] // the most recent MAX_PAST past weeks, oldest first
+        upcoming: string[] // this week and later, all of them, oldest first
+        hidden: number // past weeks in the window not shown
     }
+
+    // Display limits only: the stored assignments are never touched.
+    const WINDOW_MONTHS = 6
+    const MAX_PAST = 5
 
     const pubStore = usePublisherStore()
     const historyStore = useAssignmentHistoryStore()
@@ -97,6 +111,8 @@
         const current = tabs.find(t => t.code === tab.value)!
         const history = tab.value === 'br' ? historyStore.bibleReaders : historyStore.ayfmStudents
         const term = filter.value.trim().toLowerCase()
+        const cutoff = windowStart()
+        const thisWeek = currentWeekStart()
 
         const list: HistoryRow[] = []
         for (const pub of pubStore.publishers) {
@@ -107,15 +123,48 @@
             if (!eligible && weeks.length === 0) continue
             if (term && !pub.name.toLowerCase().includes(term)) continue
 
+            const recent = [...new Set(weeks)]
+                .filter(w => weekStart(w) >= cutoff)
+                .sort((a, b) => a.localeCompare(b))
+
+            const past = recent.filter(w => weekStart(w) < thisWeek)
+            const upcoming = recent.filter(w => weekStart(w) >= thisWeek)
+            const shownPast = past.slice(-MAX_PAST)
+
             list.push({
                 id: pub.id,
                 name: pub.name,
-                weeks: [...new Set(weeks)].sort((a, b) => a.localeCompare(b)),
+                weeks: recent,
+                past: shownPast,
+                upcoming,
+                hidden: past.length - shownPast.length,
             })
         }
 
         return list.sort(compareRows)
     })
+
+    function windowStart(): Date {
+        const d = new Date()
+        d.setHours(0, 0, 0, 0)
+        d.setMonth(d.getMonth() - WINDOW_MONTHS)
+        return d
+    }
+
+    // start of the week containing today, on the same day 1/8/15/22/29 grid as weekStart
+    function currentWeekStart(): Date {
+        const d = new Date()
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDate() - 1) % 7))
+    }
+
+    // "202611.2" -> approximate start of that week (Nov 8, 2026)
+    function weekStart(weekId: string): Date {
+        const [period, week] = weekId.split('.')
+        const year = Number(period.slice(0, 4))
+        const month = Number(period.slice(4, 6))
+        const w = Number(week) || 1
+        return new Date(year, month - 1, 1 + (w - 1) * 7)
+    }
 
     function compareRows(a: HistoryRow, b: HistoryRow): number {
         if (sortBy.value === 'fewest') {
@@ -378,6 +427,27 @@
         border-radius: 14px;
         background: rgb(238, 238, 238);
         color: rgb(70, 70, 70);
+        white-space: nowrap;
+    }
+
+    .hint
+    {
+        font-size: .85em;
+        color: rgb(120, 120, 120);
+    }
+
+    .week.upcoming
+    {
+        background: #3da8ea26;
+        color: #1f6a99;
+        font-weight: 500;
+    }
+
+    .more
+    {
+        padding: 3px 4px;
+        font-size: .8em;
+        color: rgb(120, 120, 120);
         white-space: nowrap;
     }
 
