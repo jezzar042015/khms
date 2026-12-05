@@ -1,6 +1,5 @@
-import { computed, ref, watch, watchEffect } from "vue";
+import { computed, ref, toRaw, watch, watchEffect } from "vue";
 import { defineStore } from "pinia";
-import { cloneDeep } from 'lodash';
 import { useAssignmentStore } from "./assignment";
 import { useCongregationStore } from "./congregation";
 import { useEventStore } from "./events";
@@ -252,9 +251,9 @@ export const useFilesStore = defineStore('files', () => {
             const targetMonth = period
                 ? langMonths.value.find(f => f.name === `${period}.json`)
                 : null;
-            loadedMonth.value = cloneDeep(targetMonth || langMonths.value[0]);
+            loadedMonth.value = structuredClone(toRaw(targetMonth || langMonths.value[0]));
         } else {
-            const cloned = cloneDeep(langMonths.value.find(f => f.name === `${monthCode}.json`)) as LangMonth;
+            const cloned = structuredClone(toRaw(langMonths.value.find(f => f.name === `${monthCode}.json`))) as LangMonth;
             loadedMonth.value = cloned
         }
 

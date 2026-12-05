@@ -34,7 +34,7 @@
     import { useCongregationStore } from '@/stores/congregation';
     import { useFilesStore } from '@/stores/files';
     import { usePublisherStore } from '@/stores/publisher';
-    import { useToast } from 'vue-toast-notification';
+    import { useToast } from '@/assets/utils/toast';
     import { onClickOutside } from '@vueuse/core';
     import type { Publisher } from '@/types/publisher';
     import type { MWBAssignment } from '@/types/mwb';

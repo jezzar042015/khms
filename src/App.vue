@@ -9,6 +9,7 @@
   </div>
   <SmallScreen />
   <WhatsNew />
+  <ToastHost />
 </template>
 
 <script setup lang="ts">
@@ -34,6 +35,7 @@
   import HistoryReport from '@/components/HistoryReport.vue'
   import UserSurvey from './components/announcements/UserSurvey.vue';
   import WhatsNew from './components/announcements/WhatsNew.vue';
+  import ToastHost from './components/layouts/ToastHost.vue';
 
   const congStore = useCongregationStore()
   const pubsStore = usePublisherStore()

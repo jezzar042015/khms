@@ -111,7 +111,7 @@
     import { useViewStore } from '@/stores/views';
     import { meetingTimes } from '@/assets/utils/times';
     import { BackUp, HARD_STORAGE_RESET, Restore } from '@/assets/utils/backup';
-    import { useToast } from 'vue-toast-notification';
+    import { useToast } from '@/assets/utils/toast';
     import type { EventDetail } from '@/types/event';
     import type { VisitDetail } from '@/types/visit';
     import type { AlertIcons, AlertSettings } from '@/types/vforms';

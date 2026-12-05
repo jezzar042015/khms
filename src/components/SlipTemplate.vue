@@ -80,7 +80,7 @@
     import { useAssignmentStore } from '@/stores/assignment';
     import { usePublisherStore } from '@/stores/publisher';
     import { useFilesStore } from '@/stores/files';
-    import { useToast } from 'vue-toast-notification';
+    import { useToast } from '@/assets/utils/toast';
     import { useWeeklyDate } from '@/composables/weeklyDate';
     import type { PartItem } from '@/types/files';
     import domtoimage from 'dom-to-image';
